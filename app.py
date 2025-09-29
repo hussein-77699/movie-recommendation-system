@@ -423,44 +423,151 @@ def main():
         st.markdown("---")
     
         # بحث متقدم واحد فقط
-        st.markdown("### 🔍 بحث متقدم")
+                st.markdown("### 🔍 بحث متقدم")
         search_query = st.text_input(
             "ابحث عن فيلم، نوع، ممثل، أو مخرج...",
-            key="main_search_input"
-        )
-    
-        if search_query and processed_df is not None:
-            with st.spinner("جاري البحث..."):
-                try:
-                    # البحث البسيط في العناوين أولاً
-                    search_results = processed_df[
-                        processed_df['title'].str.contains(search_query, case=False, na=False)
-                    ].head(10)
-                
-                    # إذا لم توجد نتائج، البحث في الأنواع
-                    if search_results.empty:
-                        search_results = processed_df[
-                            processed_df['genre'].str.contains(search_query, case=False, na=False)
-                        ].head(10)
-                
-                    # إذا لم توجد نتائج، البحث في الممثلين
-                    if search_results.empty and 'cast' in processed_df.columns:
-                        search_results = processed_df[
-                            processed_df['cast'].str.contains(search_query, case=False, na=False)
-                        ].head(10)
-                
-                    if not search_results.empty:
-                        st.markdown("**النتائج:**")
-                        for idx, (_, movie) in enumerate(search_results.iterrows()):
-                            if st.button(f"🎬 {movie['title']} ({movie.get('year', 'N/A')})", 
-                                 key=f"search_btn_{idx}", use_container_width=True):  # الإصلاح هنا
-                                add_to_viewed(movie.to_dict())
-                    else:
-                        st.info("⚠️ لم يتم العثور على نتائج مطابقة")
-                    
-                except Exception as e:
-                    st.error(f"❌ خطأ في البحث: {e}")
+            key="main_search_input",
+            placeholder="مثال: Leonardo أو Action أو Inception"
+        ) 
 
+        if search_query and processed_df is not None:
+            with st.spinner("🔍 جاري البحث في قاعدة البيانات..."):
+                try:
+                    # استخدام البحث المتقدم الجديد
+                    search_results = advanced_search(processed_df, search_query)
+            
+                    if not search_results.empty:
+                        st.success(f"✅ تم العثور على {len(search_results)} نتيجة")
+                
+                        for idx, (_, movie) in enumerate(search_results.iterrows()):
+                            # إنشاء بطاقة نتيجة بحث
+                            with st.container():
+                                st.markdown('<div class="movie-card">', unsafe_allow_html=True)
+                          
+                                col1, col2 = st.columns([1, 3])
+                        
+                                with col1:
+                                    poster_url = get_movie_poster(movie.get('title', ''), movie.get('year'))
+                                    st.image(poster_url, use_container_width=True)
+                        
+                                with col2:
+                                    st.write(f"**🎬 {movie.get('title', 'N/A')}** ({movie.get('year', 'N/A')})")
+                                    st.write(f"⭐ **التقييم:** {movie.get('rating', 'N/A')}")
+                            
+                                   # عرض المعلومات الإضافية
+                                    if 'genre' in movie and movie.get('genre'):
+                                        st.write(f"🎭 **النوع:** {movie.get('genre', 'N/A')}")
+                            
+                                    if 'director' in movie and movie.get('director'):
+                                        st.write(f"🎥 **المخرج:** {movie.get('director', 'N/A')}")
+                            
+                                    if 'cast' in movie and movie.get('cast'):
+                                        # عرض أول 3 ممثلين فقط
+                                        cast_list = str(movie['cast']).split(',')[:3]
+                                        st.write(f"👥 **طاقم التمثيل:** {', '.join(cast_list)}")
+                            
+                                    # أزرار التفاعل
+                                    col_btn1, col_btn2, col_btn3 = st.columns(3)
+                                    with col_btn1:
+                                        if st.button("عرض التفاصيل", key=f"search_details_{idx}", use_container_width=True):
+                                            show_movie_details(movie)
+                                    with col_btn2:
+                                        if st.button("إضافة للمشاهدة", key=f"search_watch_{idx}", use_container_width=True):
+                                            add_to_viewed(movie.to_dict())
+                                    with col_btn3:
+                                        if st.button("مقارنة", key=f"search_compare_{idx}", use_container_width=True):
+                                            add_to_comparison(movie)
+                        
+                                st.markdown('</div>', unsafe_allow_html=True)
+                                st.markdown("---")
+                    else:
+                        st.warning("⚠️ لم يتم العثور على نتائج مطابقة")
+                        st.info("""
+                        **💡 جرب هذه الخطوات:**
+                        - اكتب جزء من اسم الممثل أو المخرج
+                        - ابحث بنوع الفيلم (مثل: Action, Drama)
+                        - استخدم الكلمات الإنجليزية للبحث في الأفلام العالمية
+                        """)
+                        
+                except Exception as e:
+                    st.error(f"❌ خطأ في البحث: {str(e)}")
+                  # البحث البسيط كبديل
+                    st.info("🔄 جرب البحث البسيط...")
+                    try:
+                       # إنشاء أقنعة بحث آمنة
+                        title_mask = pd.Series([False] * len(processed_df))
+                        cast_mask = pd.Series([False] * len(processed_df))
+                        director_mask = pd.Series([False] * len(processed_df))
+        
+                       # البحث في العنوان
+                        if 'title' in processed_df.columns:
+                            try:
+                                title_mask = processed_df['title'].astype(str).str.contains(search_query, case=False, na=False)
+                            except:
+                                title_mask = pd.Series([False] * len(processed_df))
+         
+                         # البحث في طاقم التمثيل
+                        if 'cast' in processed_df.columns:
+                            try:
+                                cast_mask = processed_df['cast'].astype(str).str.contains(search_query, case=False, na=False)
+                            except:
+                                cast_mask = pd.Series([False] * len(processed_df))
+        
+                        # البحث في المخرجين
+                        if 'director' in processed_df.columns:
+                            try:
+                                director_mask = processed_df['director'].astype(str).str.contains(search_query, case=False, na=False)
+                            except:
+                                director_mask = pd.Series([False] * len(processed_df))
+        
+                        # تطبيق البحث
+                        simple_results = processed_df[title_mask | cast_mask | director_mask].head(10)
+        
+                        if not simple_results.empty:
+                            st.success(f"✅ تم العثور على {len(simple_results)} نتيجة بالبحث البسيط")
+            
+                            for idx, (_, movie) in enumerate(simple_results.iterrows()):
+                                with st.container():
+                                    st.markdown('<div class="movie-card">', unsafe_allow_html=True)
+                    
+                                    col1, col2 = st.columns([1, 3])
+                    
+                                    with col1:
+                                        poster_url = get_movie_poster(movie.get('title', ''), movie.get('year'))
+                                        st.image(poster_url, use_container_width=True)
+                    
+                                    with col2:
+                                        st.write(f"**🎬 {movie.get('title', 'N/A')}** ({movie.get('year', 'N/A')})")
+                                        st.write(f"⭐ **التقييم:** {movie.get('rating', 'N/A')}")
+                        
+                                        if 'genre' in movie and movie.get('genre'):
+                                            st.write(f"🎭 **النوع:** {movie.get('genre', 'N/A')}")
+                        
+                                        if 'director' in movie and movie.get('director'):
+                                            st.write(f"🎥 **المخرج:** {movie.get('director', 'N/A')}")
+                        
+                                        # أزرار التفاعل
+                                        col_btn1, col_btn2 = st.columns(2)
+                                        with col_btn1:
+                                            if st.button("عرض التفاصيل", key=f"simple_details_{idx}", use_container_width=True):
+                                                show_movie_details(movie)
+                                        with col_btn2:
+                                            if st.button("إضافة للمشاهدة", key=f"simple_watch_{idx}", use_container_width=True):
+                                                add_to_viewed(movie.to_dict())
+                    
+                                    st.markdown('</div>', unsafe_allow_html=True)
+                                    st.markdown("---")
+                        else:
+                            st.warning("⚠️ لم يتم العثور على نتائج حتى بالبحث البسيط")
+            
+                    except Exception as simple_error:
+                            st.error(f"❌ خطأ في البحث البسيط أيضاً: {str(simple_error)}")
+                            st.info("""
+                                **🔧 قد تكون المشكلة في البيانات. جرب:**
+                                - البحث بأسماء أخرى
+                                - التأكد من كتابة الاسم بشكل صحيح
+                                - تجربة أنواع أفلام مختلفة
+                                """)
     
     # توجيه إلى الوحدة المحددة
     if menu_option == "🏠 الصفحة الرئيسية":
@@ -573,7 +680,94 @@ def show_movie_card(movie, key_prefix):
                     st.success("✅ تمت الإضافة إلى سجل المشاهدة!")
         
         st.markdown('</div>', unsafe_allow_html=True)
-
+def advanced_search(df, query):
+    """بحث متقدم في جميع الحقول النصية"""
+    if df is None or df.empty or not query:
+        return pd.DataFrame()
+    
+    try:
+        query = query.lower().strip()
+        
+        # قائمة الحقول التي سنبحث فيها
+        search_columns = ['title', 'genre', 'cast', 'director', 'country', 'language']
+        
+        # فلتر للحقول الموجودة في DataFrame
+        available_columns = [col for col in search_columns if col in df.columns]
+        
+        # إنشاء mask للبحث في جميع الحقول
+        mask = pd.Series([False] * len(df))
+        
+        for column in available_columns:
+            # البحث في كل عمود
+            column_mask = df[column].astype(str).str.lower().str.contains(query, na=False)
+            mask = mask | column_mask
+        
+        # البحث الإضافي في cast و director بشكل منفصل للكلمات
+        if 'cast' in df.columns:
+            # تقسيم cast إلى كلمات فردية
+            cast_mask = df['cast'].astype(str).apply(
+                lambda x: any(query in name.lower().strip() for name in x.split(',')) 
+                if pd.notna(x) else False
+            )
+            mask = mask | cast_mask
+        
+        if 'director' in df.columns:
+            # تقسيم director إلى كلمات فردية
+            director_mask = df['director'].astype(str).apply(
+                lambda x: any(query in name.lower().strip() for name in x.split(',')) 
+                if pd.notna(x) else False
+            )
+            mask = mask | director_mask
+        
+        # البحث في genre بشكل منفصل
+        if 'genre' in df.columns:
+            genre_mask = df['genre'].astype(str).apply(
+                lambda x: any(query in genre.lower().strip() for genre in x.split(',')) 
+                if pd.notna(x) else False
+            )
+            mask = mask | genre_mask
+        
+        # تطبيق البحث
+        results = df[mask]
+        
+        # ترتيب النتائج حسب الأهمية
+        if not results.empty:
+            # إضافة عمود للأهمية للترتيب
+            results = results.copy()
+            results['search_score'] = 0
+            
+            # إعطاء وزن أعلى للعناوين
+            title_matches = results['title'].astype(str).str.lower().str.contains(query, na=False)
+            results.loc[title_matches, 'search_score'] += 3
+            
+            # وزن متوسط للممثلين والمخرجين
+            cast_matches = results['cast'].astype(str).apply(
+                lambda x: any(query in name.lower().strip() for name in x.split(',')) 
+                if pd.notna(x) else False
+            )
+            results.loc[cast_matches, 'search_score'] += 2
+            
+            director_matches = results['director'].astype(str).apply(
+                lambda x: any(query in name.lower().strip() for name in x.split(',')) 
+                if pd.notna(x) else False
+            )
+            results.loc[director_matches, 'search_score'] += 2
+            
+            # وزن أقل للأنواع
+            genre_matches = results['genre'].astype(str).apply(
+                lambda x: any(query in genre.lower().strip() for genre in x.split(',')) 
+                if pd.notna(x) else False
+            )
+            results.loc[genre_matches, 'search_score'] += 1
+            
+            # ترتيب حسب النقاط ثم التقييم
+            results = results.sort_values(['search_score', 'rating'], ascending=[False, False])
+        
+        return results.head(20)  # إرجاع أفضل 20 نتيجة
+        
+    except Exception as e:
+        print(f"Search error: {e}")
+        return pd.DataFrame()
 def show_movie_details(movie):
     """عرض تفاصيل الفيلم بشكل متجاوب"""
     try:
@@ -2340,4 +2534,5 @@ def show_settings():
 
 
 if __name__ == "__main__":
+
     main()
