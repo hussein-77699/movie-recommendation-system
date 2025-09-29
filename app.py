@@ -423,7 +423,7 @@ def main():
         st.markdown("---")
     
         # بحث متقدم واحد فقط
-                st.markdown("### 🔍 بحث متقدم")
+        st.markdown("### 🔍 بحث متقدم")
         search_query = st.text_input(
             "ابحث عن فيلم، نوع، ممثل، أو مخرج...",
             key="main_search_input",
@@ -2536,3 +2536,4 @@ def show_settings():
 if __name__ == "__main__":
 
     main()
+
